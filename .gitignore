@@ -1,1 +1,5 @@
 **/node_modules/
+
+# Bỏ qua tất cả file .md trừ README.md
+*.md
+!README.md

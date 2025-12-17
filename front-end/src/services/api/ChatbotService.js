@@ -14,12 +14,28 @@ class ChatbotService {
       const response = await api.post('/buyers/chatbot/chat', {
         message: message
       });
-      return response.data;
+
+      // Kiểm tra response data
+      if (response.data) {
+        return response.data;
+      }
+
+      throw new Error('Không nhận được phản hồi từ server.');
     } catch (error) {
-      throw new Error(
-        error.response?.data?.message ||
-        'Đã xảy ra lỗi khi gửi tin nhắn. Vui lòng thử lại sau.'
-      );
+      // Xử lý lỗi từ axios
+      if (error.response) {
+        // Server trả về response nhưng có lỗi
+        const errorMessage = error.response.data?.message ||
+          error.response.data?.error ||
+          `Lỗi ${error.response.status}: ${error.response.statusText}`;
+        throw new Error(errorMessage);
+      } else if (error.request) {
+        // Request được gửi nhưng không nhận được response
+        throw new Error('Không thể kết nối đến server. Vui lòng kiểm tra kết nối mạng.');
+      } else {
+        // Lỗi khi setup request
+        throw new Error(error.message || 'Đã xảy ra lỗi khi gửi tin nhắn. Vui lòng thử lại sau.');
+      }
     }
   }
 

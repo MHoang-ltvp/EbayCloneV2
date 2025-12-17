@@ -31,7 +31,8 @@ const ChatbotWidget = () => {
         }
       ]);
     }
-  }, [isOpen]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen]); // Chỉ chạy khi isOpen thay đổi, không phụ thuộc vào messages để tránh vòng lặp
 
   // Auto scroll to bottom khi có tin nhắn mới
   useEffect(() => {
@@ -52,6 +53,12 @@ const ChatbotWidget = () => {
 
     if (!textToSend) return;
 
+    // Tránh gửi nhiều request cùng lúc
+    if (isLoading) {
+      console.warn('Chatbot: Đang xử lý request trước đó, bỏ qua request mới');
+      return;
+    }
+
     // Thêm tin nhắn người dùng
     const userMessage = {
       type: 'user',
@@ -67,17 +74,24 @@ const ChatbotWidget = () => {
       // Gọi API chatbot
       const response = await ChatbotService.sendMessage(textToSend);
 
-      if (response.success) {
-        // Thêm tin nhắn bot
-        const botMessage = {
-          type: 'bot',
-          content: response.message,
-          timestamp: new Date(),
-          transactionId: response.transactionId
-        };
-        setMessages(prev => [...prev, botMessage]);
-      } else {
-        throw new Error(response.message || 'Không thể nhận phản hồi từ chatbot');
+      // Kiểm tra response
+      if (!response) {
+        throw new Error('Không nhận được phản hồi từ server.');
+      }
+
+      // Hiển thị message từ bot (cả success và error message từ service)
+      const botMessage = {
+        type: 'bot',
+        content: response.message || 'Xin lỗi, không thể xử lý yêu cầu.',
+        timestamp: new Date(),
+        transactionId: response.transactionId,
+        isError: !response.success // Đánh dấu là lỗi nếu success = false
+      };
+      setMessages(prev => [...prev, botMessage]);
+
+      // Hiển thị toast nếu có lỗi
+      if (!response.success) {
+        toast.error(response.message || 'Không thể xử lý yêu cầu. Vui lòng thử lại.');
       }
     } catch (error) {
       console.error('Chatbot error:', error);
@@ -88,7 +102,7 @@ const ChatbotWidget = () => {
         isError: true
       };
       setMessages(prev => [...prev, errorMessage]);
-      toast.error('Không thể gửi tin nhắn. Vui lòng thử lại.');
+      toast.error(error.message || 'Không thể gửi tin nhắn. Vui lòng thử lại.');
     } finally {
       setIsLoading(false);
     }
